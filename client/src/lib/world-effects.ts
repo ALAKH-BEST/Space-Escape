@@ -1,5 +1,5 @@
 /**
- * The look of the space the ship flies through: stars in three depths, a distant planet, soft
+ * The look of the space the ship flies through: stars in three depths, soft
  * clouds, streaks that show speed, and a red glow at the edges when something is about to hit.
  * The helpers that decide where things are and how strong they are take plain numbers so they can
  * be tested; the draw functions only paint. None of it touches the game's own random numbers, so
@@ -102,25 +102,6 @@ export function stepStreaks(
   }
 }
 
-export type Planet = { x: number; y: number; radius: number; speed: number; ring: boolean };
-
-export function makePlanet(width: number, height: number, random: Random = Math.random, onScreen = true): Planet {
-  const radius = Math.max(40, Math.min(width, height) * (0.14 + random() * 0.1));
-  return {
-    x: onScreen ? width * (0.55 + random() * 0.3) : width + radius * 1.6,
-    y: height * (0.18 + random() * 0.64),
-    radius,
-    speed: 0.035 + random() * 0.03,
-    ring: random() < 0.4,
-  };
-}
-
-/** A planet crawls left and, long after it has left the screen, a new one rises on the right. */
-export function stepPlanet(planet: Planet, width: number, height: number, frameScale: number, worldSpeed = 1, random: Random = Math.random) {
-  planet.x -= planet.speed * frameScale * worldSpeed;
-  if (planet.x + planet.radius * 2 < 0) Object.assign(planet, makePlanet(width, height, random, false));
-}
-
 /**
  * How close the ship is to being hit, 0 (nothing near) to 1 (touching). Only obstacles that are
  * still ahead of the ship count; ones it has passed are no danger. `reach` is the gap, in pixels
@@ -178,29 +159,6 @@ export function drawClouds(ctx: CanvasRenderingContext2D, width: number, height:
     ctx.fillStyle = gradient;
     ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
   }
-}
-
-export function drawPlanet(ctx: CanvasRenderingContext2D, planet: Planet, color: string, accent: string) {
-  const { x, y, radius } = planet;
-  ctx.save();
-  if (planet.ring) {
-    ctx.globalAlpha = 0.22;
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = Math.max(2, radius * 0.07);
-    ctx.beginPath();
-    ctx.ellipse(x, y, radius * 1.7, radius * 0.38, -0.35, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 0.5;
-  const body = ctx.createRadialGradient(x - radius * 0.4, y - radius * 0.4, radius * 0.1, x, y, radius);
-  body.addColorStop(0, accent);
-  body.addColorStop(0.35, color);
-  body.addColorStop(1, "#02040a");
-  ctx.fillStyle = body;
-  ctx.beginPath();
-  ctx.arc(x, y, radius, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
 }
 
 export function drawStreaks(ctx: CanvasRenderingContext2D, streaks: Streak[]) {
