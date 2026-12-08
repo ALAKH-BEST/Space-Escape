@@ -22,6 +22,24 @@ import { MobileControls } from "@/components/game/MobileControls";
 import { MusicToggle } from "@/components/game/MusicToggle";
 import { unlockAchievementAudio } from "@/lib/achievement-audio";
 import { playAbilitySound } from "@/lib/ability-sounds";
+import {
+  dangerLevel,
+  drawClouds,
+  drawDangerVignette,
+  drawDepthStars,
+  drawPlanet,
+  drawStreaks,
+  easeLevel,
+  makeDepthStars,
+  makePlanet,
+  paceFor,
+  stepDepthStars,
+  stepPlanet,
+  stepStreaks,
+  type DepthStar,
+  type Planet,
+  type Streak,
+} from "@/lib/world-effects";
 import { setMusicMode, startMusic, stopMusic } from "@/lib/background-music";
 import { isPortal } from "@/lib/portal";
 import { gameplayStart, gameplayStop, happytime, showBreakAd, showRewardedAd } from "@/lib/portal-sdk";
@@ -89,6 +107,12 @@ type DeathBurst = {
 };
 
 const PLAYER_SIZE = 30;
+
+/** Phones and small screens get fewer stars, clouds and streaks so the game stays smooth. */
+function lightweightEffects() {
+  if (typeof window === "undefined") return false;
+  return window.innerWidth < 700 || window.matchMedia?.("(pointer: coarse)").matches === true;
+}
 const OBSTACLE_SPEED = 3.5;
 const SPAWN_RATE = 1500;
 const SECTOR_TRANSITION_MS = 1600;
@@ -180,7 +204,11 @@ export function GameCanvas({
   const gameStateRef = useRef({
     player: { x: 50, y: 200 },
     obstacles: [] as Obstacle[],
-    stars: [] as { x: number; y: number; size: number; speed: number }[],
+    stars: [] as DepthStar[],
+    streaks: [] as Streak[],
+    planet: null as Planet | null,
+    // How strongly the red edge glow is showing, eased so it does not flicker.
+    danger: 0,
     keys: createMovementKeys(),
     lastSpawn: 0,
     // Internal pacing measure: drives obstacle speed and spawn rate only.
@@ -241,14 +269,8 @@ export function GameCanvas({
     resizeCanvas();
     window.addEventListener("resize", resizeCanvas);
 
-    for (let i = 0; i < 100; i++) {
-      gameStateRef.current.stars.push({
-        x: Math.random() * canvas.width,
-        y: Math.random() * canvas.height,
-        size: Math.random() * 2,
-        speed: Math.random() * 0.5 + 0.1,
-      });
-    }
+    gameStateRef.current.stars = makeDepthStars(lightweightEffects() ? 70 : 130, canvas.width, canvas.height);
+    gameStateRef.current.planet = makePlanet(canvas.width, canvas.height);
 
     return () => window.removeEventListener("resize", resizeCanvas);
   }, []);
@@ -768,14 +790,39 @@ export function GameCanvas({
     state.player.y = Math.max(PLAYER_SIZE, Math.min(canvas.height - PLAYER_SIZE, state.player.y));
     state.player.x = Math.max(PLAYER_SIZE, Math.min(canvas.width - PLAYER_SIZE, state.player.x));
 
-    state.stars.forEach((star) => {
-      star.x -= star.speed * frameScale;
-      if (star.x < 0) star.x = canvas.width;
-      ctx.fillStyle = `rgba(255, 255, 255, ${Math.random() * 0.5 + 0.3})`;
-      ctx.beginPath();
-      ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
-      ctx.fill();
-    });
+    // The world: soft clouds and a far planet behind, stars in three depths, and speed streaks over
+    // them. The clouds, planet, streaks and danger glow follow the visual-effects setting.
+    const worldFx = effectsActive();
+    const pace = worldFx ? paceFor(state.score) : 0;
+    const boost = movementBoost(ship, abilityActive);
+    if (worldFx) {
+      const light = lightweightEffects();
+      const drawBackdrop = (sector: number, alpha: number) => {
+        const { palette } = getSectorEnvironmentByNumber(sector);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        drawClouds(ctx, canvas.width, canvas.height, palette.nebula, timestamp, light ? 2 : 3);
+        if (state.planet) drawPlanet(ctx, state.planet, palette.planet, palette.accent);
+        ctx.restore();
+      };
+      if (state.planet) stepPlanet(state.planet, canvas.width, canvas.height, frameScale, obstacleSpeed);
+      if (sectorTransition) {
+        const t = Math.min(1, (timestamp - sectorTransition.startedAt) / SECTOR_TRANSITION_MS);
+        const eased = t * t * (3 - 2 * t);
+        drawBackdrop(sectorTransition.from, 1 - eased);
+        drawBackdrop(sectorTransition.to, eased);
+      } else {
+        drawBackdrop(activeSector, 1);
+      }
+    }
+    stepDepthStars(state.stars, canvas.width, frameScale, pace, obstacleSpeed);
+    drawDepthStars(ctx, state.stars, timestamp);
+    if (worldFx) {
+      stepStreaks(state.streaks, canvas.width, canvas.height, frameScale, Math.min(1, pace * 1.6 + Math.max(0, boost - 1) * 1.2), Math.random, lightweightEffects() ? 8 : 16);
+      drawStreaks(ctx, state.streaks);
+    } else {
+      state.streaks.length = 0;
+    }
 
     if (timestamp - state.lastSpawn > SPAWN_RATE - Math.min(700, state.score * 0.5)) {
       const types: Obstacle["type"][] = ["asteroid", "stone"];
@@ -890,6 +937,12 @@ export function GameCanvas({
     stepParticles(particlesRef.current);
     drawParticles(ctx, particlesRef.current);
     drawPlayer(ctx, state.player.x, state.player.y, ship, abilityActive);
+    if (worldFx) {
+      state.danger = easeLevel(state.danger, dangerLevel(state.player, PLAYER_SIZE, state.obstacles), frameScale);
+      drawDangerVignette(ctx, canvas.width, canvas.height, state.danger, timestamp);
+    } else {
+      state.danger = 0;
+    }
     setGameState((previous) => (previous.score === liveScore ? previous : { ...previous, score: liveScore }));
     requestRef.current = requestAnimationFrame(gameLoop);
   };
