@@ -27,17 +27,13 @@ import {
   drawClouds,
   drawDangerVignette,
   drawDepthStars,
-  drawPlanet,
   drawStreaks,
   easeLevel,
   makeDepthStars,
-  makePlanet,
   paceFor,
   stepDepthStars,
-  stepPlanet,
   stepStreaks,
   type DepthStar,
-  type Planet,
   type Streak,
 } from "@/lib/world-effects";
 import { setMusicMode, startMusic, stopMusic } from "@/lib/background-music";
@@ -206,7 +202,6 @@ export function GameCanvas({
     obstacles: [] as Obstacle[],
     stars: [] as DepthStar[],
     streaks: [] as Streak[],
-    planet: null as Planet | null,
     // How strongly the red edge glow is showing, eased so it does not flicker.
     danger: 0,
     keys: createMovementKeys(),
@@ -270,7 +265,6 @@ export function GameCanvas({
     window.addEventListener("resize", resizeCanvas);
 
     gameStateRef.current.stars = makeDepthStars(lightweightEffects() ? 70 : 130, canvas.width, canvas.height);
-    gameStateRef.current.planet = makePlanet(canvas.width, canvas.height);
 
     return () => window.removeEventListener("resize", resizeCanvas);
   }, []);
@@ -790,8 +784,8 @@ export function GameCanvas({
     state.player.y = Math.max(PLAYER_SIZE, Math.min(canvas.height - PLAYER_SIZE, state.player.y));
     state.player.x = Math.max(PLAYER_SIZE, Math.min(canvas.width - PLAYER_SIZE, state.player.x));
 
-    // The world: soft clouds and a far planet behind, stars in three depths, and speed streaks over
-    // them. The clouds, planet, streaks and danger glow follow the visual-effects setting.
+    // The world: soft clouds behind, stars in three depths, and speed streaks over
+    // them. The clouds, streaks and danger glow follow the visual-effects setting.
     const worldFx = effectsActive();
     const pace = worldFx ? paceFor(state.score) : 0;
     const boost = movementBoost(ship, abilityActive);
@@ -802,10 +796,8 @@ export function GameCanvas({
         ctx.save();
         ctx.globalAlpha = alpha;
         drawClouds(ctx, canvas.width, canvas.height, palette.nebula, timestamp, light ? 2 : 3);
-        if (state.planet) drawPlanet(ctx, state.planet, palette.planet, palette.accent);
         ctx.restore();
       };
-      if (state.planet) stepPlanet(state.planet, canvas.width, canvas.height, frameScale, obstacleSpeed);
       if (sectorTransition) {
         const t = Math.min(1, (timestamp - sectorTransition.startedAt) / SECTOR_TRANSITION_MS);
         const eased = t * t * (3 - 2 * t);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  dangerLevel, easeLevel, makeDepthStars, makePlanet, paceFor, starAlpha, stepDepthStars, stepPlanet, stepStreaks, type Streak,
+  dangerLevel, easeLevel, makeDepthStars, paceFor, starAlpha, stepDepthStars, stepStreaks, type Streak,
 } from "./world-effects";
 
 function seeded(seed: number) {
@@ -77,17 +77,6 @@ test("streaks appear only when the game is fast, stay under the cap, stay off th
   const weak: Streak[] = [];
   for (let i = 0; i < 600; i++) stepStreaks(weak, 800, 400, 1, 1, random, 6);
   assert.ok(weak.length <= 6);
-});
-
-test("a planet crawls left and a new one rises on the right once it is long gone", () => {
-  const planet = makePlanet(800, 400, seeded(7));
-  const x = planet.x;
-  stepPlanet(planet, 800, 400, 1, 1, seeded(8));
-  assert.ok(planet.x < x);
-  planet.x = -planet.radius * 2 - 1;
-  stepPlanet(planet, 800, 400, 1, 1, seeded(9));
-  assert.ok(planet.x > 800, "it came back in off the right edge");
-  assert.ok(planet.y > 0 && planet.y < 400);
 });
 
 test("danger grows as an obstacle closes in and ignores ones already passed", () => {
