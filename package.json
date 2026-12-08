@@ -26,7 +26,7 @@
     "test:share-card": "tsx --test client/src/lib/share-card.test.ts",
     "test:daily": "tsx --test shared/daily.test.ts",
     "test:ships": "tsx --test client/src/lib/ship-abilities.test.ts",
-    "test:motion": "tsx --test client/src/lib/starfield.test.ts client/src/lib/motion-preference.test.ts",
+    "test:motion": "tsx --test client/src/lib/starfield.test.ts client/src/lib/world-effects.test.ts client/src/lib/motion-preference.test.ts",
     "test:personal-best": "tsx --test client/src/lib/personal-best.test.ts",
     "start": "NODE_ENV=production node dist/index.cjs",
     "check": "tsc",
